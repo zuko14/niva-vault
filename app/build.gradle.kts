@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -146,7 +147,7 @@ tasks.withType<Test>().configureEach {
         "only" -> filter { includeTestsMatching("app.niva.vault.ScreenshotTest") }
         "skip" -> filter { excludeTestsMatching("app.niva.vault.ScreenshotTest") }
     }
-    timeout.set(java.time.Duration.ofMinutes(15))
+    timeout.set(Duration.ofMinutes(15))
     testLogging {
         events("started", "passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
