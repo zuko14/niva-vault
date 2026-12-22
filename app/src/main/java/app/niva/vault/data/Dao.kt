@@ -4,7 +4,6 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -113,9 +112,4 @@ interface AlbumDao {
     @Query("SELECT COUNT(*) FROM albums WHERE id = :id")
     suspend fun exists(id: String): Int
 
-    @Transaction
-    suspend fun createWith(album: AlbumEntity, mediaIds: List<String>) {
-        insert(album)
-        if (mediaIds.isNotEmpty()) insertRefs(mediaIds.map { AlbumMediaRef(album.id, it, System.currentTimeMillis()) })
-    }
 }

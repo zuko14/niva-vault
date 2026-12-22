@@ -167,11 +167,11 @@ fun VideoPage(
 
         AnimatedVisibility(chromeVisible && p != null && error == null, Modifier.align(Alignment.Center), enter = fadeIn(), exit = fadeOut()) {
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundControl(Icons.Outlined.Replay10, "Back 10 seconds", 52) { p?.seekTo((p.currentPosition - 10_000).coerceAtLeast(0)) }
+                RoundControl(Icons.Outlined.Replay10, "Back 10 seconds", 52) { p?.let { it.seekTo((it.currentPosition - 10_000).coerceAtLeast(0)) } }
                 RoundControl(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play", 72) {
                     p?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0); it.play() } }
                 }
-                RoundControl(Icons.Outlined.Forward10, "Forward 10 seconds", 52) { p?.seekTo((p.currentPosition + 10_000).coerceAtMost(duration)) }
+                RoundControl(Icons.Outlined.Forward10, "Forward 10 seconds", 52) { p?.let { it.seekTo((it.currentPosition + 10_000).coerceAtMost(duration)) } }
             }
         }
 

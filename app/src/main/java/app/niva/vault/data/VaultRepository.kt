@@ -1,5 +1,6 @@
 package app.niva.vault.data
 
+import androidx.room.withTransaction
 import app.niva.vault.storage.ObjectStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -61,7 +62,11 @@ class VaultRepository(private val db: VaultDatabase, private val objects: Object
 
     suspend fun createAlbum(name: String, mediaIds: List<String> = emptyList()): String {
         val id = UUID.randomUUID().toString()
-        albums.createWith(AlbumEntity(id, name.trim().ifEmpty { "Untitled" }.take(80), System.currentTimeMillis()), mediaIds)
+        val now = System.currentTimeMillis()
+        db.withTransaction {
+            albums.insert(AlbumEntity(id, name.trim().ifEmpty { "Untitled" }.take(80), now))
+            if (mediaIds.isNotEmpty()) albums.insertRefs(mediaIds.mapIndexed { i, m -> AlbumMediaRef(id, m, now + i) })
+        }
         return id
     }
 
