@@ -1,0 +1,114 @@
+name: Android build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NIVA_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Crypto unit tests (pure JVM)
+        run: ./gradlew :crypto:test --stacktrace
+
+      - name: App unit, end-to-end and screenshot tests
+        run: ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true --stacktrace
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            crypto/build/reports/tests/
+            app/build/reports/tests/
+            crypto/build/test-results/
+            app/build/test-results/
+          if-no-files-found: ignore
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: app/build/screenshots/
+          if-no-files-found: ignore
+
+      - name: Prepare release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.NIVA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/niva-release.jks"
+            echo "NIVA_KEYSTORE_PATH=$RUNNER_TEMP/niva-release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "No signing secret: the release APK is unsigned and is not published."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build APKs
+        env:
+          NIVA_KEYSTORE_PASSWORD: ${{ secrets.NIVA_KEYSTORE_PASSWORD }}
+          NIVA_KEY_ALIAS: ${{ secrets.NIVA_KEY_ALIAS }}
+          NIVA_KEY_PASSWORD: ${{ secrets.NIVA_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+
+      - name: Verify APK (offline manifest, signature)
+        run: |
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          AAPT2="$ANDROID_HOME/build-tools/$BT/aapt2"
+          APKSIGNER="$ANDROID_HOME/build-tools/$BT/apksigner"
+          mkdir -p out
+          REL=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          DBG=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
+          echo "== Permissions requested by the release APK =="
+          "$AAPT2" dump permissions "$REL" | tee out/permissions-release.txt
+          "$AAPT2" dump permissions "$DBG" > out/permissions-debug.txt
+          if grep -hE "android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE)" out/permissions-*.txt; then
+            echo "::error::Network permission found in a merged manifest"; exit 1
+          fi
+          "$AAPT2" dump xmltree "$REL" --file AndroidManifest.xml > out/manifest-release.txt
+          grep -E "allowBackup|dataExtractionRules|exported" out/manifest-release.txt || true
+          if [ "$SIGNED" = "true" ]; then
+            "$APKSIGNER" verify --print-certs "$REL" | tee out/signature.txt
+            cp "$REL" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}.apk"
+          fi
+          cp "$DBG" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}-debug.apk"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: niva-vault-apk
+          path: out/
+
+      - name: Publish release
+        if: github.event_name == 'push' && env.SIGNED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0-build${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}.apk" \
+            --title "Niva Vault 1.0.0 (build ${GITHUB_RUN_NUMBER})" \
+            --notes "Signed release APK built from ${GITHUB_SHA}. Open this page on your phone, tap the .apk, then install. Later builds install over this one and keep your vault." \
+            --target "${GITHUB_SHA}"
