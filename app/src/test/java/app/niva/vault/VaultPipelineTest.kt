@@ -53,7 +53,7 @@ class VaultPipelineTest {
         // Import, including one repeat.
         session.importer.start(photos.map { Uri.fromFile(it) } + Uri.fromFile(photos[0]))
         val p = awaitImport(session)
-        assertEquals(3, p.imported)
+        assertEquals("progress=$p", 3, p.imported)
         assertEquals(1, p.duplicates)
         assertEquals(0, p.failed)
 

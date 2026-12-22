@@ -63,6 +63,8 @@ object TestVault {
 
     /** An unlocked session backed by an in-memory Room database (SQLCipher's native library can't load on the JVM). */
     fun session(keys: VaultKeys, mk: MasterKey, objects: ObjectStore = ObjectStore(app)): VaultSession {
+        // Robolectric reports 0 free bytes by default; pretend there are 8 GB so the storage check passes.
+        org.robolectric.shadows.ShadowStatFs.registerStats(objects.root, 2_000_000, 2_000_000, 2_000_000)
         val db = Room.inMemoryDatabaseBuilder(app, VaultDatabase::class.java).allowMainThreadQueries().build()
         val manager = SessionManager(app, keys, objects, Settings(app))
         return VaultSession(app, mk, db, objects, manager)
