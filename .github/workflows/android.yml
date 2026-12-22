@@ -31,8 +31,13 @@ jobs:
       - name: Crypto unit tests (pure JVM)
         run: ./gradlew :crypto:test --stacktrace
 
-      - name: App unit, end-to-end and screenshot tests
-        run: ./gradlew :app:testDebugUnitTest -Proborazzi.test.record=true --stacktrace
+      - name: App unit and end-to-end tests
+        run: ./gradlew :app:testDebugUnitTest -Pscreenshots=skip --stacktrace
+
+      - name: Screenshot renders (design review, does not block the APK)
+        continue-on-error: true
+        timeout-minutes: 20
+        run: ./gradlew :app:testDebugUnitTest -Pscreenshots=only -Proborazzi.test.record=true --stacktrace
 
       - name: Upload test reports
         if: always()

@@ -141,8 +141,14 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // -Pscreenshots=only runs just the Roborazzi renders; -Pscreenshots=skip runs everything else.
+    when (project.findProperty("screenshots")) {
+        "only" -> filter { includeTestsMatching("app.niva.vault.ScreenshotTest") }
+        "skip" -> filter { excludeTestsMatching("app.niva.vault.ScreenshotTest") }
+    }
+    timeout.set(java.time.Duration.ofMinutes(15))
     testLogging {
-        events("failed")
+        events("started", "passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         showStackTraces = true
         showCauses = true
