@@ -86,7 +86,7 @@ fun AlbumsScreen(nav: NavController) {
                 PageHeader(
                     title = "Albums",
                     subtitle = albums?.let { if (it.isEmpty()) "Group what belongs together" else formatCount(it.size, "album") } ?: " ",
-                    modifier = Modifier.padding(start = 0.dp),
+                    startPadding = 0.dp,
                     actions = { IconAction(Icons.Outlined.Add, "New album", { creating = true }) },
                 )
             }

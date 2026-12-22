@@ -3,20 +3,25 @@
 _Last updated: 22 Dec 2026_
 
 ## Summary
-All planned v1.0 code is written and pushed. **No APK has been built yet.** The first GitHub Actions run was refused
-by GitHub before it started ("recent account payments have failed or your spending limit needs to be increased"),
-and this development environment cannot download the Android SDK. Signing secrets are not configured yet.
+v1.0 is built and tested in CI. The repo is public (needed for free GitHub Actions minutes). The latest build publishes a
+**debug-signed test build** as a GitHub pre-release. A signed release needs a release key added as two repository
+secrets (see BUILD.md).
 
-## What is verified
-- The `:crypto` main source compiles with Kotlin 2.1 on JDK 21 (local). Its tests could not finish locally because
-  Maven Central rate-limited the download of JUnit; they run in CI.
-- Nothing in `:app` has been compiled yet. Expect a few compile fixes on the first CI run.
+## Verified (GitHub Actions, ubuntu-latest)
+- `:crypto` tests pass (ChunkedStreamTest, KeysTest).
+- `:app` unit and end-to-end tests pass on Robolectric (VaultKeysTest, LogicTest, VaultPipelineTest): real JPEG import,
+  encryption at rest, duplicates, thumbnails, Media3 data source seeking, albums, trash, orphan cleanup, encrypted backup,
+  restore into a new vault with the recovery key, corruption detection.
+- All 14 screenshot renders succeed and were reviewed (welcome, PIN, recovery key, lock, library, albums, viewer,
+  privacy, security model; dark and light).
+- Debug and release APKs build; merged manifests request only USE_BIOMETRIC, USE_FINGERPRINT, VIBRATE (and the
+  AndroidX dynamic-receiver permission); no network permission; allowBackup=false.
 
-## What is not verified yet
-- Android compilation, unit/end-to-end/screenshot tests, APK, merged manifest, any on-device behaviour.
+## Not verified
+- Nothing has run on a real phone or emulator: real Android Keystore and BiometricPrompt, SQLCipher on device,
+  FLAG_SECURE behaviour, video playback of real camera files, large imports, performance and memory.
+- Use TESTING.md's manual checklist on a phone.
 
-## Next steps
-1. Get a working build route (GitHub billing, public repo, or SDK access here).
-2. Fix compile errors, get tests green, review screenshots, refine visuals.
-3. Configure a release signing key as CI secrets; publish a signed release.
-4. Test on a real phone with the manual checklist in TESTING.md.
+## Next
+1. Release signing key → signed release that updates in place.
+2. Device testing and fixes.

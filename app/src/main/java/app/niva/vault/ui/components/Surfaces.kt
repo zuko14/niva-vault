@@ -67,10 +67,11 @@ fun PageHeader(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    startPadding: androidx.compose.ui.unit.Dp = Space.page,
     actions: @Composable () -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().padding(start = Space.page, end = Space.xs, top = Space.xs, bottom = Space.s),
+        modifier.fillMaxWidth().padding(start = startPadding, end = Space.xs, top = Space.xs, bottom = Space.s),
         verticalAlignment = Alignment.Bottom,
     ) {
         Column(Modifier.weight(1f)) {
