@@ -39,8 +39,9 @@ android {
             if (storePath != null && file(storePath).exists()) {
                 storeFile = file(storePath)
                 storePassword = signingValue("NIVA_KEYSTORE_PASSWORD", "storePassword")
-                keyAlias = signingValue("NIVA_KEY_ALIAS", "keyAlias")
-                keyPassword = signingValue("NIVA_KEY_PASSWORD", "keyPassword")
+                // Alias defaults to "niva" and the key password to the store password, so CI needs only two secrets.
+                keyAlias = signingValue("NIVA_KEY_ALIAS", "keyAlias")?.takeIf { it.isNotBlank() } ?: "niva"
+                keyPassword = signingValue("NIVA_KEY_PASSWORD", "keyPassword")?.takeIf { it.isNotBlank() } ?: storePassword
                 enableV2Signing = true
                 enableV3Signing = true
             }
@@ -144,10 +145,12 @@ dependencies {
 tasks.withType<Test>().configureEach {
     // -Pscreenshots=only runs just the Roborazzi renders; -Pscreenshots=skip runs everything else.
     when (project.findProperty("screenshots")) {
-        "only" -> filter { includeTestsMatching("app.niva.vault.ScreenshotTest") }
-        "skip" -> filter { excludeTestsMatching("app.niva.vault.ScreenshotTest") }
+        "only" -> filter { includeTestsMatching("app.niva.vault.screens.*") }
+        "skip" -> filter { excludeTestsMatching("app.niva.vault.screens.*") }
     }
     timeout.set(Duration.ofMinutes(15))
+    // Each screenshot class gets a fresh JVM so one render can't affect the next.
+    if (project.findProperty("screenshots") == "only") forkEvery = 1
     testLogging {
         events("started", "passed", "skipped", "failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

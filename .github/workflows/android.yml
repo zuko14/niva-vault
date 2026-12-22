@@ -121,6 +121,18 @@ jobs:
           name: niva-vault-apk
           path: out/
 
+      - name: Publish test build (debug-signed, until the release key is set up)
+        if: github.event_name == 'push' && env.SIGNED != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="test-build${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}-debug.apk" \
+            --prerelease \
+            --title "Niva Vault test build ${GITHUB_RUN_NUMBER} (debug, for trying out)" \
+            --notes "Debug-signed test build from ${GITHUB_SHA}. For trying the app only: a later build may need you to uninstall this one first, which erases its vault. Don't keep your only copy of anything in a test build." \
+            --target "${GITHUB_SHA}"
+
       - name: Publish release
         if: github.event_name == 'push' && env.SIGNED == 'true'
         env:

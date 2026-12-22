@@ -1,4 +1,8 @@
-package app.niva.vault
+package app.niva.vault.screens
+
+import app.niva.vault.LocalContainer
+import app.niva.vault.NivaApp
+import app.niva.vault.TestVault
 
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -47,12 +51,12 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
-class ScreenshotTest {
+abstract class ScreenshotBase {
     @get:Rule val compose = createComposeRule()
 
-    private val container get() = (TestVault.app as NivaApp).container
+    protected val container get() = (TestVault.app as NivaApp).container
 
-    private fun shot(name: String, theme: ThemeMode = ThemeMode.DARK, settleMs: Int = 1500, content: @Composable () -> Unit) {
+    protected fun shot(name: String, theme: ThemeMode = ThemeMode.DARK, settleMs: Int = 1500, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             NivaTheme(theme) {
@@ -69,7 +73,23 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
     }
 
-    private fun populatedSession(): VaultSession = runBlocking {
+    /** Renders with a populated vault and closes it afterwards. */
+    protected fun shotWithVault(name: String, theme: ThemeMode = ThemeMode.DARK, empty: Boolean = false, content: @Composable (VaultSession) -> Unit) {
+        val s = if (empty) emptySession() else populatedSession()
+        try {
+            shot(name, theme, settleMs = 3000) { CompositionLocalProvider(LocalSession provides s) { content(s) } }
+        } finally {
+            s.close()
+        }
+    }
+
+    protected fun emptySession(): VaultSession {
+        val keys = TestVault.keys()
+        val created = keys.create("482913".toCharArray(), KeyEnvelope.SecretKind.PIN)
+        return TestVault.session(keys, created.masterKey, ObjectStore(TestVault.app).also { it.wipeAll() })
+    }
+
+    protected fun populatedSession(): VaultSession = runBlocking {
         val keys = TestVault.keys()
         val created = keys.create("482913".toCharArray(), KeyEnvelope.SecretKind.PIN)
         val session = TestVault.session(keys, created.masterKey, ObjectStore(TestVault.app).also { it.wipeAll() })
@@ -88,64 +108,68 @@ class ScreenshotTest {
         session.repo.createAlbum("Documents", emptyList())
         session
     }
+}
 
-    @Test fun welcome_dark() = shot("01_welcome_dark", settleMs = 800) { SetupFlow() }
+class WelcomeDarkScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("01_welcome_dark", settleMs = 800) { SetupFlow() }
+}
 
-    @Test fun welcome_light() = shot("02_welcome_light", ThemeMode.LIGHT, settleMs = 800) { SetupFlow() }
+class WelcomeLightScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("02_welcome_light", ThemeMode.LIGHT, settleMs = 800) { SetupFlow() }
+}
 
-    @Test fun choosePin_dark() = shot("03_choose_pin_dark") {
+class ChoosePinScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("03_choose_pin_dark") {
         SecretStep(
             "Choose a PIN", "This unlocks Niva. It never leaves this phone, and nobody can reset it for you, so pick one you'll remember.",
             KeyEnvelope.SecretKind.PIN, 0, null, onBack = {}, onSubmit = {}, switchLabel = "Use a passphrase instead",
         )
     }
+}
 
-    @Test fun recoveryKey_dark() = shot("04_recovery_key_dark") { RecoveryKeyStep(RecoveryKey.format(ByteArray(20) { (it * 37 + 11).toByte() }), {}) }
+class RecoveryKeyShotScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("04_recovery_key_dark") { RecoveryKeyStep(RecoveryKey.format(ByteArray(20) { (it * 37 + 11).toByte() }), {}) }
+}
 
-    @Test fun lock_dark() = shot("05_lock_dark") { LockScreen() }
+class LockDarkScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("05_lock_dark") { LockScreen() }
+}
 
-    @Test fun lock_light() = shot("06_lock_light", ThemeMode.LIGHT) { LockScreen() }
+class LockLightScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("06_lock_light", ThemeMode.LIGHT) { LockScreen() }
+}
 
-    @Test fun library_dark() {
-        val s = populatedSession()
-        shot("07_library_dark", settleMs = 3000) { CompositionLocalProvider(LocalSession provides s) { VaultApp(s) } }
+class LibraryDarkScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("07_library_dark") { VaultApp(it) }
+}
+
+class LibraryLightScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("08_library_light", ThemeMode.LIGHT) { VaultApp(it) }
+}
+
+class LibraryEmptyScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("09_library_empty_dark", empty = true) { VaultApp(it) }
+}
+
+class AlbumsDarkScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("10_albums_dark") { AlbumsScreen(rememberNavController()) }
+}
+
+class ViewerPhotoScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("11_viewer_photo") { s ->
+        val q = androidx.compose.runtime.remember { ViewerQueue().apply { set(runBlocking { s.repo.library().first().map { it.id } }, 1) } }
+        CompositionLocalProvider(LocalViewerQueue provides q) { ViewerScreen(rememberNavController()) }
     }
+}
 
-    @Test fun library_light() {
-        val s = populatedSession()
-        shot("08_library_light", ThemeMode.LIGHT, settleMs = 3000) { CompositionLocalProvider(LocalSession provides s) { VaultApp(s) } }
-    }
+class PrivacyDarkScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("12_privacy_dark") { PrivacyScreen(rememberNavController()) }
+}
 
-    @Test fun library_empty_dark() {
-        val keys = TestVault.keys()
-        val created = keys.create("482913".toCharArray(), KeyEnvelope.SecretKind.PIN)
-        val s = TestVault.session(keys, created.masterKey, ObjectStore(TestVault.app).also { it.wipeAll() })
-        shot("09_library_empty_dark", settleMs = 2000) { CompositionLocalProvider(LocalSession provides s) { VaultApp(s) } }
-    }
+class PrivacyLightScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithVault("13_privacy_light", ThemeMode.LIGHT) { PrivacyScreen(rememberNavController()) }
+}
 
-    @Test fun albums_dark() {
-        val s = populatedSession()
-        shot("10_albums_dark", settleMs = 3000) { CompositionLocalProvider(LocalSession provides s) { AlbumsScreen(rememberNavController()) } }
-    }
-
-    @Test fun viewer_photo() {
-        val s = populatedSession()
-        val ids = runBlocking { s.repo.library().first().map { it.id } }
-        val q = ViewerQueue().apply { set(ids, 1) }
-        shot("11_viewer_photo", settleMs = 3000) {
-            CompositionLocalProvider(LocalSession provides s, LocalViewerQueue provides q) { ViewerScreen(rememberNavController()) }
-        }
-    }
-
-    @Test fun privacy_dark() {
-        val s = populatedSession()
-        shot("12_privacy_dark", settleMs = 3000) { CompositionLocalProvider(LocalSession provides s) { PrivacyScreen(rememberNavController()) } }
-    }
-
-    @Test fun privacy_light() {
-        val s = populatedSession()
-        shot("13_privacy_light", ThemeMode.LIGHT, settleMs = 3000) { CompositionLocalProvider(LocalSession provides s) { PrivacyScreen(rememberNavController()) } }
-    }
-
-    @Test fun securityModel_dark() = shot("14_security_model_dark") { SecurityModelScreen(rememberNavController()) }
+class SecurityModelScreenshot : ScreenshotBase() {
+    @Test fun render() = shot("14_security_model_dark") { SecurityModelScreen(rememberNavController()) }
 }
