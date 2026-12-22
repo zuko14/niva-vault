@@ -253,6 +253,6 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifie
             Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = Niva.type.label, color = fg)
+        Text(text, style = Niva.type.label, color = fg, maxLines = 1, softWrap = false)
     }
 }

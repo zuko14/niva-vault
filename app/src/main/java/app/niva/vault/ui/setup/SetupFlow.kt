@@ -312,10 +312,10 @@ fun RecoveryKeyStep(recoveryKey: String, onDone: () -> Unit, title: String = "Yo
             verticalArrangement = Arrangement.spacedBy(Space.s),
         ) {
             groups.chunked(3).forEachIndexed { row, chunk ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth()) {
                     chunk.forEachIndexed { col, g ->
                         val n = row * 3 + col + 1
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             Text("$n", style = Niva.type.overline, color = Niva.colors.textTertiary, modifier = Modifier.width(16.dp))
                             Text(g, style = Niva.type.headline.copy(fontFamily = FontFamily.Monospace, letterSpacing = Niva.type.overline.letterSpacing), color = Niva.colors.text)
                         }

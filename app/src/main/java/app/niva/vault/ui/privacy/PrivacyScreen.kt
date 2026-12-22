@@ -1,6 +1,7 @@
 package app.niva.vault.ui.privacy
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,7 +82,7 @@ import app.niva.vault.ui.theme.Niva
 import app.niva.vault.ui.theme.Shapes
 import app.niva.vault.ui.theme.Space
 
-private val AUTO_LOCK = listOf(0 to "Immediately", 30 to "30 s", 60 to "1 min", 300 to "5 min")
+private val AUTO_LOCK = listOf(0 to "Instantly", 30 to "30 s", 60 to "1 min", 300 to "5 min")
 
 @Composable
 fun PrivacyScreen(nav: NavController) {
@@ -127,7 +128,7 @@ fun PrivacyScreen(nav: NavController) {
                     StatusLine(true, "Encrypted with AES-256-GCM, a separate key for every file")
                     StatusLine(noNetwork, if (noNetwork) "No internet permission: verified on this install" else "Network permission found. This build is not offline.")
                     StatusLine(true, "Screenshots, recordings and app previews blocked")
-                    StatusLine(true, "Locks ${AUTO_LOCK.firstOrNull { it.first == prefs.autoLockSeconds }?.second?.lowercase()?.let { if (it == "immediately") "the moment you leave" else "after $it away" } ?: "automatically"}")
+                    StatusLine(true, "Locks ${AUTO_LOCK.firstOrNull { it.first == prefs.autoLockSeconds }?.second?.lowercase()?.let { if (it == "instantly") "the moment you leave" else "after $it away" } ?: "automatically"}")
                     val backupOk = prefs.lastBackupAt > 0
                     StatusLine(
                         backupOk,
@@ -170,7 +171,7 @@ fun PrivacyScreen(nav: NavController) {
                         }
                     }
                     Spacer(Modifier.height(Space.s))
-                    Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(start = 48.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         AUTO_LOCK.forEach { (sec, label) -> Pill(label, prefs.autoLockSeconds == sec, { container.settings.update { it.copy(autoLockSeconds = sec) } }) }
                     }
                 }
@@ -231,7 +232,7 @@ fun PrivacyScreen(nav: NavController) {
                         Text("Theme", style = Niva.type.bodyStrong, color = Niva.colors.text)
                     }
                     Spacer(Modifier.height(Space.s))
-                    Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(start = 48.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(ThemeMode.SYSTEM to "System", ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light").forEach { (m, l) ->
                             Pill(l, prefs.theme == m, { container.settings.update { it.copy(theme = m) } })
                         }
@@ -247,7 +248,7 @@ fun PrivacyScreen(nav: NavController) {
                         }
                     }
                     Spacer(Modifier.height(Space.s))
-                    Row(Modifier.padding(start = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.padding(start = 48.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (2..5).forEach { n -> Pill("$n", prefs.gridColumns == n, { container.settings.update { it.copy(gridColumns = n) } }) }
                     }
                 }
