@@ -33,8 +33,14 @@ or set `NIVA_KEYSTORE_PATH`, `NIVA_KEYSTORE_PASSWORD`, `NIVA_KEY_ALIAS`, `NIVA_K
 ## GitHub Actions
 `.github/workflows/android.yml` runs on every push to `main`: crypto tests, app tests (with screenshots),
 debug and release APKs, a manifest check that fails on any network permission, and, when signing secrets exist,
-publishes a signed APK as a GitHub release `v1.0.0-buildN`. Secrets: `NIVA_KEYSTORE_B64` (base64 of the .jks),
-`NIVA_KEYSTORE_PASSWORD`, `NIVA_KEY_ALIAS`, `NIVA_KEY_PASSWORD`.
+publishes a signed APK as a GitHub release `v1.0.0-buildN`. Without them it publishes a debug-signed pre-release
+`test-buildN` for trying the app.
+
+Required secrets (Settings › Secrets and variables › Actions):
+- `NIVA_KEYSTORE_B64`: the .jks file as one line of base64 (`base64 -w0 niva-release.jks`)
+- `NIVA_KEYSTORE_PASSWORD`: the keystore password
+
+Optional: `NIVA_KEY_ALIAS` (defaults to `niva`) and `NIVA_KEY_PASSWORD` (defaults to the keystore password).
 
 ## Install on the phone
 1. Open the release page on the phone while signed in to GitHub (the repo is private) and tap the `.apk`.
