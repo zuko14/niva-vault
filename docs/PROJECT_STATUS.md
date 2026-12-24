@@ -1,11 +1,11 @@
 # Project status
 
-_Last updated: 22 Dec 2026_
+_Last updated: 24 Dec 2026_
 
 ## Summary
-v1.0 is built and tested in CI. The repo is public (needed for free GitHub Actions minutes). The latest build publishes a
-**debug-signed test build** as a GitHub pre-release. A signed release needs a release key added as two repository
-secrets (see BUILD.md).
+v1.0 is built and tested in CI. The repo is public (needed for free GitHub Actions minutes). Builds are release-signed from two
+repository secrets (see BUILD.md) and published as GitHub releases. First signed release: `v1.0.0-build11`
+(certificate SHA-256 `11:31:FC:AE:…:5C:D6`, checked on the downloaded APK). Later signed releases install over it.
 
 ## Verified (GitHub Actions, ubuntu-latest)
 - `:crypto` tests pass (ChunkedStreamTest, KeysTest).
@@ -23,5 +23,4 @@ secrets (see BUILD.md).
 - Use TESTING.md's manual checklist on a phone.
 
 ## Next
-1. Release signing key → signed release that updates in place.
-2. Device testing and fixes.
+1. Device testing and fixes (TESTING.md checklist).
