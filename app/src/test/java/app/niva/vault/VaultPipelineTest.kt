@@ -7,6 +7,16 @@ import app.niva.crypto.FileKeys
 import app.niva.crypto.KeyEnvelope
 import app.niva.vault.media.EncryptedFileDataSource
 import app.niva.vault.storage.BackupEngine
+import app.niva.vault.data.MediaKind
+import app.niva.vault.media.DecryptedFiles
+import app.niva.vault.storage.VaultFileProvider
+import app.niva.vault.ui.files.FileListRow
+import app.niva.vault.ui.files.FileSection
+import app.niva.vault.ui.files.FileSort
+import app.niva.vault.ui.files.buildFiles
+import app.niva.vault.ui.library.LibraryFilter
+import app.niva.vault.ui.library.LibrarySort
+import app.niva.vault.ui.library.buildLibrary
 import app.niva.vault.storage.ObjectStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -208,12 +218,12 @@ class VaultPipelineTest {
 
         val items = session.repo.library().first()
         val byName = items.associateBy { it.displayName }
-        assertEquals(app.niva.vault.data.MediaKind.DOCUMENT, byName.getValue(note.name).kind)
-        assertEquals(app.niva.vault.data.MediaKind.DOCUMENT, byName.getValue(sheet.name).kind)
-        assertEquals(app.niva.vault.data.MediaKind.AUDIO, byName.getValue(audio.name).kind)
-        assertEquals(app.niva.vault.data.MediaKind.DOCUMENT, byName.getValue(pdf.name).kind)
-        assertEquals(app.niva.vault.data.MediaKind.FILE, byName.getValue(blob.name).kind)
-        assertEquals(app.niva.vault.data.MediaKind.PHOTO, byName.getValue(photo.name).kind)
+        assertEquals(MediaKind.DOCUMENT, byName.getValue(note.name).kind)
+        assertEquals(MediaKind.DOCUMENT, byName.getValue(sheet.name).kind)
+        assertEquals(MediaKind.AUDIO, byName.getValue(audio.name).kind)
+        assertEquals(MediaKind.DOCUMENT, byName.getValue(pdf.name).kind)
+        assertEquals(MediaKind.FILE, byName.getValue(blob.name).kind)
+        assertEquals(MediaKind.PHOTO, byName.getValue(photo.name).kind)
         assertEquals("audio/mpeg", byName.getValue(audio.name).mimeType)
 
         // Every file is encrypted at rest and decrypts to the exact original.
@@ -228,19 +238,19 @@ class VaultPipelineTest {
         }
 
         // Text preview reads only the start, in memory.
-        val prefix = app.niva.vault.media.DecryptedFiles.readPrefix(session, byName.getValue(note.name), 64)
+        val prefix = DecryptedFiles.readPrefix(session, byName.getValue(note.name), 64)
         assertTrue(prefix.truncated)
         assertEquals(note.readBytes().copyOfRange(0, 64).toList(), prefix.bytes.toList())
 
         // Files stay out of the photo Library and are grouped by section in Files.
-        val libraryUi = app.niva.vault.ui.library.buildLibrary(items.filter { it.isVisual }, app.niva.vault.ui.library.LibraryFilter.ALL, app.niva.vault.ui.library.LibrarySort.NEWEST, "")
+        val libraryUi = buildLibrary(items.filter { it.isVisual }, LibraryFilter.ALL, LibrarySort.NEWEST, "")
         assertEquals(1, libraryUi.items.size)
-        val files = app.niva.vault.ui.files.buildFiles(items, app.niva.vault.ui.files.FileSection.ALL, app.niva.vault.ui.files.FileSort.ADDED, "")
+        val files = buildFiles(items, FileSection.ALL, FileSort.ADDED, "")
         assertEquals(5, files.totalCount)
         assertEquals(1, files.audioCount)
         assertEquals(3, files.documentCount)
         assertEquals(1, files.otherCount)
-        assertEquals(listOf("Audio", "Documents", "Other"), files.rows.filterIsInstance<app.niva.vault.ui.files.FileListRow.Header>().map { it.label })
+        assertEquals(listOf("Audio", "Documents", "Other"), files.rows.filterIsInstance<FileListRow.Header>().map { it.label })
 
         // Stats count files separately.
         val stats = session.repo.stats()
@@ -248,12 +258,12 @@ class VaultPipelineTest {
         assertEquals(5, stats.files)
 
         // Hand-off grants are per item and dropped on lock.
-        val uri = app.niva.vault.storage.VaultFileProvider.grant(app, byName.getValue(blob.name))
+        val uri = VaultFileProvider.grant(app, byName.getValue(blob.name))
         assertEquals("content", uri.scheme)
-        assertEquals("application/octet-stream", app.niva.vault.storage.VaultFileProvider().getType(uri))
-        app.niva.vault.storage.VaultFileProvider.revokeAll()
-        assertEquals(0, app.niva.vault.storage.VaultFileProvider.activeGrants())
-        assertEquals(null, app.niva.vault.storage.VaultFileProvider().getType(uri))
+        assertEquals("application/octet-stream", VaultFileProvider().getType(uri))
+        VaultFileProvider.revokeAll()
+        assertEquals(0, VaultFileProvider.activeGrants())
+        assertEquals(null, VaultFileProvider().getType(uri))
 
         // Backup and restore keep every kind.
         val backupFile = File(app.cacheDir, "files.nivabak")
@@ -264,7 +274,7 @@ class VaultPipelineTest {
         val session2 = TestVault.session(keys2, created2.masterKey, ObjectStore(app).also { it.wipeAll() })
         assertEquals(6, session2.backups.restore(Uri.fromFile(backupFile), created.recoveryKey) { _, _ -> }.restored)
         val restored = session2.repo.library().first().associateBy { it.displayName }
-        assertEquals(app.niva.vault.data.MediaKind.AUDIO, restored.getValue(audio.name).kind)
+        assertEquals(MediaKind.AUDIO, restored.getValue(audio.name).kind)
         val out = ByteArrayOutputStream()
         session2.exporter.decryptTo(restored.getValue(note.name), out)
         assertArrayEquals(note.readBytes(), out.toByteArray())
