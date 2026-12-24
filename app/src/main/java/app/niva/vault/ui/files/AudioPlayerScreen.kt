@@ -236,7 +236,8 @@ private fun AudioPlayer(
                 val shown = if (scrubbing) (scrubValue * duration).toLong() else position
                 Text(formatDuration(shown), style = Niva.type.caption, color = Niva.colors.textSecondary)
                 Spacer(Modifier.weight(1f))
-                Text("-" + formatDuration((duration - shown).coerceAtLeast(0)), style = Niva.type.caption, color = Niva.colors.textSecondary)
+                // Until the player knows the length (or for files without one), show no countdown.
+                Text(if (duration > 1_000) "-" + formatDuration((duration - shown).coerceAtLeast(0)) else "--:--", style = Niva.type.caption, color = Niva.colors.textSecondary)
             }
         }
 
