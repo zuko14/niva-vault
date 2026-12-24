@@ -47,8 +47,8 @@ data class ImportProgress(
 }
 
 /**
- * Copies picked photos and videos into the vault. Every item is encrypted while it is read, so no
- * plaintext copy is written. The originals in the phone's gallery are never touched.
+ * Copies picked photos, videos, audio, documents and any other file into the vault. Every item is
+ * encrypted while it is read, so no plaintext copy is written. The originals are never touched.
  */
 class ImportEngine(private val context: Context, private val session: VaultSession) {
     private val _progress = MutableStateFlow<ImportProgress?>(null)
@@ -108,7 +108,7 @@ class ImportEngine(private val context: Context, private val session: VaultSessi
     private fun query(uri: Uri): SourceInfo {
         if (uri.scheme == "file") {
             val f = java.io.File(requireNotNull(uri.path))
-            return SourceInfo(f.name, f.length(), guessMime(f.name))
+            return SourceInfo(f.name, f.length(), FileTypes.guessMime(f.name))
         }
         var name = "item"
         var size = -1L
@@ -120,24 +120,13 @@ class ImportEngine(private val context: Context, private val session: VaultSessi
                 if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
             }
         }
-        val mime = context.contentResolver.getType(uri) ?: guessMime(name)
+        val mime = FileTypes.resolveMime(context.contentResolver.getType(uri), name)
         return SourceInfo(name, size, mime)
-    }
-
-    private fun guessMime(name: String): String = when (name.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
-        "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"
-        "heic", "heif" -> "image/heif"; "mp4", "m4v" -> "video/mp4"; "mov" -> "video/quicktime"
-        "webm" -> "video/webm"; "mkv" -> "video/x-matroska"; "3gp" -> "video/3gpp"
-        else -> "application/octet-stream"
     }
 
     private suspend fun importOne(uri: Uri): Outcome {
         val info = query(uri)
-        val kind = when {
-            info.mime.startsWith("image/") -> MediaKind.PHOTO
-            info.mime.startsWith("video/") -> MediaKind.VIDEO
-            else -> return Outcome.Failed
-        }
+        val kind = FileTypes.kindOf(info.mime, info.name)
         val needed = (if (info.size > 0) info.size else 0L) + 64L * 1024 * 1024
         if (session.objects.freeBytes() < needed) throw StorageFullException()
 
@@ -176,7 +165,13 @@ class ImportEngine(private val context: Context, private val session: VaultSessi
             }
 
             // 2. Metadata and an encrypted thumbnail, read from the original (never from a plaintext copy).
-            val meta = if (kind == MediaKind.PHOTO) photoMeta(uri) else videoMeta(uri)
+            val meta = when (kind) {
+                MediaKind.PHOTO -> photoMeta(uri)
+                MediaKind.VIDEO -> videoMeta(uri)
+                MediaKind.AUDIO -> audioMeta(uri)
+                MediaKind.DOCUMENT -> if (FileTypes.isPdf(info.mime, info.name)) pdfMeta(uri) else Meta.NONE
+                MediaKind.FILE -> Meta.NONE
+            }
             var hasThumb = false
             meta.thumbnail?.let { bmp ->
                 val bos = ByteArrayOutputStream()
@@ -216,7 +211,63 @@ class ImportEngine(private val context: Context, private val session: VaultSessi
 
     private class Meta(
         val width: Int, val height: Int, val rotation: Int, val durationMs: Long, val takenAt: Long?, val thumbnail: Bitmap?,
-    )
+    ) {
+        companion object { val NONE get() = Meta(0, 0, 0, 0, null, null) }
+    }
+
+    /** Length and embedded cover art (if any), read from the original. */
+    private fun audioMeta(uri: Uri): Meta {
+        val r = MediaMetadataRetriever()
+        return try {
+            r.setDataSource(context, uri)
+            val duration = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
+            val art = runCatching {
+                r.embeddedPicture?.let { bytes ->
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val opts = BitmapFactory.Options().apply {
+                        inSampleSize = MediaDecoding.sampleSize(bounds.outWidth, bounds.outHeight, THUMB_SIDE, THUMB_SIDE)
+                    }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { scaleDown(it) }
+                }
+            }.getOrNull()
+            Meta(art?.width ?: 0, art?.height ?: 0, 0, duration, null, art)
+        } catch (_: Throwable) {
+            Meta.NONE
+        } finally {
+            runCatching { r.release() }
+        }
+    }
+
+    /** Page size and a rendering of the first page, read from the original through the system renderer. */
+    private fun pdfMeta(uri: Uri): Meta = try {
+        pdfMetaOrNull(uri) ?: Meta.NONE
+    } catch (_: Throwable) {
+        // A damaged or password-protected PDF still imports; it just has no preview picture.
+        Meta.NONE
+    }
+
+    private fun pdfMetaOrNull(uri: Uri): Meta? {
+        val pfd = if (uri.scheme == "file") {
+            android.os.ParcelFileDescriptor.open(java.io.File(requireNotNull(uri.path)), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")
+        } ?: return null
+        return pfd.use { fd ->
+            android.graphics.pdf.PdfRenderer(fd).use { renderer ->
+                if (renderer.pageCount == 0) return null
+                renderer.openPage(0).use { page ->
+                    val scale = THUMB_SIDE.toFloat() / maxOf(page.width, page.height).coerceAtLeast(1)
+                    val w = (page.width * scale).toInt().coerceAtLeast(1)
+                    val h = (page.height * scale).toInt().coerceAtLeast(1)
+                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    return Meta(page.width, page.height, 0, 0, null, bmp)
+                }
+            }
+        }
+    }
 
     private fun photoMeta(uri: Uri): Meta {
         var rotation = 0

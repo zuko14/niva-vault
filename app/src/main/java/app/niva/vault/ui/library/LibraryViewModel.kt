@@ -42,7 +42,7 @@ fun buildLibrary(all: List<MediaEntity>, filter: LibraryFilter, sort: LibrarySor
         .filter {
             when (filter) {
                 LibraryFilter.ALL -> true
-                LibraryFilter.PHOTOS -> !it.isVideo
+                LibraryFilter.PHOTOS -> it.isPhoto
                 LibraryFilter.VIDEOS -> it.isVideo
                 LibraryFilter.FAVORITES -> it.favorite
             }
@@ -80,7 +80,7 @@ fun buildLibrary(all: List<MediaEntity>, filter: LibraryFilter, sort: LibrarySor
     return LibraryUi(
         loading = false,
         totalCount = all.size,
-        photoCount = all.count { !it.isVideo },
+        photoCount = all.count { it.isPhoto },
         videoCount = all.count { it.isVideo },
         totalBytes = all.sumOf { it.sizeBytes },
         items = sorted,
@@ -94,7 +94,7 @@ class LibraryViewModel(private val session: VaultSession) : ViewModel() {
     val query = MutableStateFlow("")
     val selection = MutableStateFlow<Set<String>>(emptySet())
 
-    val ui: StateFlow<LibraryUi> = combine(session.repo.library(), filter, sort, query) { all, f, s, q -> buildLibrary(all, f, s, q) }
+    val ui: StateFlow<LibraryUi> = combine(session.repo.library(), filter, sort, query) { all, f, s, q -> buildLibrary(all.filter { it.isVisual }, f, s, q) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUi())
 

@@ -81,6 +81,7 @@ class SessionManager(
 
     private fun lockInternal(s: VaultSession) {
         externalDepth = 0
+        app.niva.vault.storage.VaultFileProvider.revokeAll()
         _state.value = if (keys.isSetUp()) VaultState.Locked else VaultState.NeedsSetup
         s.close()
     }

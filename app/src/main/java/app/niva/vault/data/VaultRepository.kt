@@ -16,6 +16,9 @@ data class VaultStats(
     val storedBytes: Long,
     val photoBytes: Long,
     val videoBytes: Long,
+    /** Audio, documents and other files. */
+    val files: Int = 0,
+    val fileBytes: Long = 0,
     val largest: List<MediaEntity>,
     val freeBytes: Long,
 )
@@ -91,14 +94,16 @@ class VaultRepository(private val db: VaultDatabase, private val objects: Object
         val all = media.everything()
         val live = all.filter { it.trashedAt == null }
         VaultStats(
-            photos = live.count { !it.isVideo },
+            photos = live.count { it.isPhoto },
             videos = live.count { it.isVideo },
             favorites = live.count { it.favorite },
             trashed = all.size - live.size,
             plaintextBytes = all.sumOf { it.sizeBytes },
             storedBytes = objects.totalBytes(),
-            photoBytes = live.filter { !it.isVideo }.sumOf { it.storedBytes },
+            photoBytes = live.filter { it.isPhoto }.sumOf { it.storedBytes },
             videoBytes = live.filter { it.isVideo }.sumOf { it.storedBytes },
+            files = live.count { it.isFile },
+            fileBytes = live.filter { it.isFile }.sumOf { it.storedBytes },
             largest = live.sortedByDescending { it.storedBytes }.take(5),
             freeBytes = objects.freeBytes(),
         )

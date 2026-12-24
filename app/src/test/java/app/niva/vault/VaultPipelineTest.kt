@@ -174,15 +174,101 @@ class VaultPipelineTest {
         session.close()
     }
 
-    @Test fun unsupportedFileIsSkipped() {
-        val txt = File(app.cacheDir, "notes.txt").apply { writeText("hello") }
+    @Test fun emptyFileIsSkipped() {
+        val empty = File(app.cacheDir, "empty.txt").apply { writeText("") }
         val keys = TestVault.keys()
         val created = keys.create("482913".toCharArray(), KeyEnvelope.SecretKind.PIN)
         val session = TestVault.session(keys, created.masterKey, ObjectStore(app).also { it.wipeAll() })
-        session.importer.start(listOf(Uri.fromFile(txt)))
+        session.importer.start(listOf(Uri.fromFile(empty)))
         val p = awaitImport(session)
         assertEquals(1, p.failed)
         assertEquals(0, p.imported)
         session.close()
+    }
+
+    /** Audio, documents and other files: imported, kept apart from photos, encrypted, previewable, backed up. */
+    @Test fun filesPipeline() = runBlocking {
+        val srcDir = File(app.cacheDir, "files-src").apply { mkdirs() }
+        val note = File(srcDir, "Passwords hint.txt").apply { writeText("Line one of a private note\nLine two\n" + "x".repeat(5000)) }
+        val sheet = File(srcDir, "budget.csv").apply { writeText("month,amount\njan,1200\nfeb,1350\n") }
+        val rng = java.util.Random(7)
+        val audio = File(srcDir, "voice memo.mp3").apply { writeBytes(ByteArray(300_000).also(rng::nextBytes)) }
+        val pdf = File(srcDir, "lease.pdf").apply { writeBytes("%PDF-1.4 not a real pdf".toByteArray() + ByteArray(2000).also(rng::nextBytes)) }
+        val blob = File(srcDir, "keys.bin").apply { writeBytes(ByteArray(150_000).also(rng::nextBytes)) }
+        val photo = TestVault.jpeg(File(srcDir, "IMG_1.jpg"))
+        val all = listOf(note, sheet, audio, pdf, blob, photo)
+
+        val keys = TestVault.keys()
+        val created = keys.create("482913".toCharArray(), KeyEnvelope.SecretKind.PIN)
+        val session = TestVault.session(keys, created.masterKey, ObjectStore(app).also { it.wipeAll() })
+        session.importer.start(all.map { Uri.fromFile(it) })
+        val p = awaitImport(session)
+        assertEquals("progress=$p", 6, p.imported)
+        assertEquals(0, p.failed)
+
+        val items = session.repo.library().first()
+        val byName = items.associateBy { it.displayName }
+        assertEquals(app.niva.vault.data.MediaKind.DOCUMENT, byName.getValue(note.name).kind)
+        assertEquals(app.niva.vault.data.MediaKind.DOCUMENT, byName.getValue(sheet.name).kind)
+        assertEquals(app.niva.vault.data.MediaKind.AUDIO, byName.getValue(audio.name).kind)
+        assertEquals(app.niva.vault.data.MediaKind.DOCUMENT, byName.getValue(pdf.name).kind)
+        assertEquals(app.niva.vault.data.MediaKind.FILE, byName.getValue(blob.name).kind)
+        assertEquals(app.niva.vault.data.MediaKind.PHOTO, byName.getValue(photo.name).kind)
+        assertEquals("audio/mpeg", byName.getValue(audio.name).mimeType)
+
+        // Every file is encrypted at rest and decrypts to the exact original.
+        for (src in all) {
+            val item = byName.getValue(src.name)
+            val stored = session.objects.content(item.id).readBytes()
+            val original = src.readBytes()
+            assertFalse("${src.name} stored in plaintext", String(stored, Charsets.ISO_8859_1).contains(String(original.copyOfRange(0, minOf(48, original.size)), Charsets.ISO_8859_1)))
+            val out = ByteArrayOutputStream()
+            session.exporter.decryptTo(item, out)
+            assertArrayEquals(src.name, original, out.toByteArray())
+        }
+
+        // Text preview reads only the start, in memory.
+        val prefix = app.niva.vault.media.DecryptedFiles.readPrefix(session, byName.getValue(note.name), 64)
+        assertTrue(prefix.truncated)
+        assertEquals(note.readBytes().copyOfRange(0, 64).toList(), prefix.bytes.toList())
+
+        // Files stay out of the photo Library and are grouped by section in Files.
+        val libraryUi = app.niva.vault.ui.library.buildLibrary(items.filter { it.isVisual }, app.niva.vault.ui.library.LibraryFilter.ALL, app.niva.vault.ui.library.LibrarySort.NEWEST, "")
+        assertEquals(1, libraryUi.items.size)
+        val files = app.niva.vault.ui.files.buildFiles(items, app.niva.vault.ui.files.FileSection.ALL, app.niva.vault.ui.files.FileSort.ADDED, "")
+        assertEquals(5, files.totalCount)
+        assertEquals(1, files.audioCount)
+        assertEquals(3, files.documentCount)
+        assertEquals(1, files.otherCount)
+        assertEquals(listOf("Audio", "Documents", "Other"), files.rows.filterIsInstance<app.niva.vault.ui.files.FileListRow.Header>().map { it.label })
+
+        // Stats count files separately.
+        val stats = session.repo.stats()
+        assertEquals(1, stats.photos)
+        assertEquals(5, stats.files)
+
+        // Hand-off grants are per item and dropped on lock.
+        val uri = app.niva.vault.storage.VaultFileProvider.grant(app, byName.getValue(blob.name))
+        assertEquals("content", uri.scheme)
+        assertEquals("application/octet-stream", app.niva.vault.storage.VaultFileProvider().getType(uri))
+        app.niva.vault.storage.VaultFileProvider.revokeAll()
+        assertEquals(0, app.niva.vault.storage.VaultFileProvider.activeGrants())
+        assertEquals(null, app.niva.vault.storage.VaultFileProvider().getType(uri))
+
+        // Backup and restore keep every kind.
+        val backupFile = File(app.cacheDir, "files.nivabak")
+        assertEquals(6, session.backups.createBackup(Uri.fromFile(backupFile)) { _, _ -> }.items)
+        assertFalse(String(backupFile.readBytes(), Charsets.ISO_8859_1).contains("Line one of a private note"))
+        val keys2 = TestVault.keys()
+        val created2 = keys2.create("731946".toCharArray(), KeyEnvelope.SecretKind.PIN)
+        val session2 = TestVault.session(keys2, created2.masterKey, ObjectStore(app).also { it.wipeAll() })
+        assertEquals(6, session2.backups.restore(Uri.fromFile(backupFile), created.recoveryKey) { _, _ -> }.restored)
+        val restored = session2.repo.library().first().associateBy { it.displayName }
+        assertEquals(app.niva.vault.data.MediaKind.AUDIO, restored.getValue(audio.name).kind)
+        val out = ByteArrayOutputStream()
+        session2.exporter.decryptTo(restored.getValue(note.name), out)
+        assertArrayEquals(note.readBytes(), out.toByteArray())
+
+        session.close(); session2.close()
     }
 }

@@ -21,6 +21,11 @@ import app.niva.vault.session.VaultSession
 import app.niva.vault.storage.ObjectStore
 import app.niva.vault.storage.ThemeMode
 import app.niva.vault.ui.LocalViewerQueue
+import app.niva.vault.ui.ImportActions
+import app.niva.vault.ui.LocalImportActions
+import app.niva.vault.ui.files.AudioPlayerScreen
+import app.niva.vault.ui.files.DocumentScreen
+import app.niva.vault.ui.files.FilesScreen
 import app.niva.vault.ui.VaultApp
 import app.niva.vault.ui.ViewerQueue
 import app.niva.vault.ui.albums.AlbumsScreen
@@ -108,6 +113,46 @@ abstract class ScreenshotBase {
         session.repo.createAlbum("Documents", emptyList())
         session
     }
+
+    /** A vault with audio, documents and other files (plus one photo). */
+    protected fun filesSession(): VaultSession = runBlocking {
+        val s = emptySession()
+        val dir = File(TestVault.app.cacheDir, "shot-files").apply { mkdirs() }
+        val rng = java.util.Random(3)
+        val files = listOf(
+            File(dir, "Interview with Asha.m4a").apply { writeBytes(ByteArray(2_400_000).also(rng::nextBytes)) },
+            File(dir, "Voice note, 12 Dec.mp3").apply { writeBytes(ByteArray(640_000).also(rng::nextBytes)) },
+            File(dir, "Lease agreement.pdf").apply { writeBytes("%PDF-1.4".toByteArray() + ByteArray(180_000).also(rng::nextBytes)) },
+            File(dir, "Budget 2026.csv").apply { writeText("month,rent,food,travel\njan,18000,9200,3100\nfeb,18000,8700,1200\nmar,18000,9900,6400\napr,18000,9100,0\n") },
+            File(dir, "Things to remember.txt").apply { writeText("Locker number is with Amma.\n\nRenew bike insurance before 14 March.\nCall the bank about the old account.\n\nPassport: kept in the blue folder, top shelf.\nDoctor follow-up on the 3rd, bring the old reports.\n") },
+            File(dir, "Tax return 2025.xlsx").apply { writeBytes(ByteArray(48_000).also(rng::nextBytes)) },
+            File(dir, "Old phone backup.zip").apply { writeBytes(ByteArray(3_900_000).also(rng::nextBytes)) },
+        )
+        s.importer.start(files.map { Uri.fromFile(it) })
+        val deadline = System.currentTimeMillis() + 60_000
+        while (s.importer.progress.value?.finished != true && System.currentTimeMillis() < deadline) Thread.sleep(50)
+        s.importer.dismiss()
+        val items = s.repo.library().first()
+        s.repo.setFavorite(items.filter { it.displayName.startsWith("Lease") || it.displayName.startsWith("Interview") }.map { it.id }, true)
+        s
+    }
+
+    protected fun shotWithFiles(name: String, theme: ThemeMode = ThemeMode.DARK, content: @Composable (VaultSession) -> Unit) {
+        val s = filesSession()
+        try {
+            shot(name, theme, settleMs = 3000) {
+                CompositionLocalProvider(LocalSession provides s, LocalImportActions provides NoImports) { content(s) }
+            }
+        } finally {
+            s.close()
+        }
+    }
+}
+
+private object NoImports : ImportActions {
+    override fun fromGallery(albumId: String?) {}
+    override fun fromFiles(albumId: String?) {}
+    override fun fromDocuments(mimeTypes: Array<String>, albumId: String?) {}
 }
 
 class WelcomeDarkScreenshot : ScreenshotBase() {
@@ -172,4 +217,35 @@ class PrivacyLightScreenshot : ScreenshotBase() {
 
 class SecurityModelScreenshot : ScreenshotBase() {
     @Test fun render() = shot("14_security_model_dark") { SecurityModelScreen(rememberNavController()) }
+}
+
+class FilesDarkScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithFiles("15_files_dark") { FilesScreen(rememberNavController()) }
+}
+
+class FilesLightScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithFiles("16_files_light", ThemeMode.LIGHT) { FilesScreen(rememberNavController()) }
+}
+
+class AudioPlayerScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithFiles("17_audio_player_dark") { s ->
+        val q = androidx.compose.runtime.remember {
+            ViewerQueue().apply { set(runBlocking { s.repo.library().first().filter { it.isAudio }.sortedBy { it.displayName }.map { it.id } }, 0) }
+        }
+        CompositionLocalProvider(LocalViewerQueue provides q) { AudioPlayerScreen(rememberNavController()) }
+    }
+}
+
+class DocumentTextScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithFiles("18_document_text_dark") { s ->
+        val id = androidx.compose.runtime.remember { runBlocking { s.repo.library().first().first { it.displayName.endsWith(".txt") }.id } }
+        DocumentScreen(rememberNavController(), id)
+    }
+}
+
+class DocumentDetailsScreenshot : ScreenshotBase() {
+    @Test fun render() = shotWithFiles("19_document_details_light", ThemeMode.LIGHT) { s ->
+        val id = androidx.compose.runtime.remember { runBlocking { s.repo.library().first().first { it.displayName.endsWith(".zip") }.id } }
+        DocumentScreen(rememberNavController(), id)
+    }
 }

@@ -46,7 +46,10 @@ val LocalViewerQueue = staticCompositionLocalOf { ViewerQueue() }
 /** Imports from the system photo picker or file browser, optionally into an album. */
 interface ImportActions {
     fun fromGallery(albumId: String? = null)
+    /** Photos and videos from any folder. */
     fun fromFiles(albumId: String? = null)
+    /** Any files matching [mimeTypes] (audio, documents, or everything). */
+    fun fromDocuments(mimeTypes: Array<String>, albumId: String? = null)
 }
 
 val LocalImportActions = staticCompositionLocalOf<ImportActions> { error("No import actions") }

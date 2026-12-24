@@ -6,7 +6,11 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-enum class MediaKind { PHOTO, VIDEO }
+/**
+ * What an item is. Stored by ordinal, so new kinds are only ever appended (never reordered),
+ * which keeps existing vaults readable without a database migration.
+ */
+enum class MediaKind { PHOTO, VIDEO, AUDIO, DOCUMENT, FILE }
 
 @Entity(
     tableName = "media",
@@ -41,6 +45,14 @@ data class MediaEntity(
     val trashedAt: Long? = null,
 ) {
     val isVideo: Boolean get() = kind == MediaKind.VIDEO
+    val isPhoto: Boolean get() = kind == MediaKind.PHOTO
+    val isAudio: Boolean get() = kind == MediaKind.AUDIO
+    /** Photos and videos: shown in the Library grid and the swipeable viewer. */
+    val isVisual: Boolean get() = kind == MediaKind.PHOTO || kind == MediaKind.VIDEO
+    /** Audio, documents and other files: shown in the Files tab. */
+    val isFile: Boolean get() = !isVisual
+    /** Lower-case file extension without the dot, or "" when the name has none. */
+    val extension: String get() = displayName.substringAfterLast('.', "").lowercase().takeIf { it.length in 1..6 } ?: ""
     val aspectRatio: Float
         get() {
             if (width <= 0 || height <= 0) return 1f

@@ -76,6 +76,7 @@ import app.niva.vault.ui.components.SettingRow
 import app.niva.vault.ui.components.ToastHost
 import app.niva.vault.ui.components.rememberToast
 import app.niva.vault.ui.formatBytes
+import app.niva.vault.ui.openItem
 import app.niva.vault.ui.formatCount
 import app.niva.vault.ui.relativeAgo
 import app.niva.vault.ui.theme.Niva
@@ -117,7 +118,7 @@ fun PrivacyScreen(nav: NavController) {
                         Column(Modifier.weight(1f)) {
                             Text("Your vault is sealed", style = Niva.type.headline, color = Niva.colors.text)
                             Text(
-                                stats?.let { "${formatCount(it.photos, "photo")} · ${formatCount(it.videos, "video")} · ${formatBytes(it.storedBytes)} encrypted" } ?: " ",
+                                stats?.let { "${formatCount(it.photos, "photo")} · ${formatCount(it.videos, "video")} · ${formatCount(it.files, "file")} · ${formatBytes(it.storedBytes)} encrypted" } ?: " ",
                                 style = Niva.type.caption, color = Niva.colors.textSecondary,
                             )
                         }
@@ -196,23 +197,23 @@ fun PrivacyScreen(nav: NavController) {
                     Column(Modifier.padding(Space.m)) {
                         StorageBar(s)
                         Spacer(Modifier.height(Space.s))
-                        Row {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                             Legend(Niva.colors.brass, "Photos", formatBytes(s.photoBytes))
-                            Spacer(Modifier.width(Space.l))
+                            Spacer(Modifier.width(Space.m))
                             Legend(Niva.colors.textSecondary, "Videos", formatBytes(s.videoBytes))
-                            Spacer(Modifier.weight(1f))
-                            Text("${formatBytes(s.freeBytes)} free", style = Niva.type.caption, color = Niva.colors.textTertiary)
+                            Spacer(Modifier.width(Space.m))
+                            Legend(Niva.colors.success, "Files", formatBytes(s.fileBytes))
                         }
+                        Spacer(Modifier.height(Space.xxs))
+                        Text("${formatBytes(s.freeBytes)} free on this phone", style = Niva.type.caption, color = Niva.colors.textTertiary)
                         if (s.largest.isNotEmpty()) {
                             Spacer(Modifier.height(Space.l))
                             Text("Largest items", style = Niva.type.bodyStrong, color = Niva.colors.text)
                             Spacer(Modifier.height(Space.xs))
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                s.largest.forEachIndexed { i, m ->
+                                s.largest.forEach { m ->
                                     Column(Modifier.weight(1f)) {
-                                        MediaThumbnail(m, Modifier.clip(Shapes.small), onClick = {
-                                            queue.set(s.largest.map { it.id }, i); nav.navigate(Routes.VIEWER)
-                                        })
+                                        MediaThumbnail(m, Modifier.clip(Shapes.small), onClick = { openItem(nav, queue, s.largest, m) })
                                         Text(formatBytes(m.sizeBytes), style = Niva.type.overline, color = Niva.colors.textTertiary, modifier = Modifier.padding(top = 4.dp))
                                     }
                                 }
@@ -324,13 +325,15 @@ private fun Chevron() = Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tin
 
 @Composable
 private fun StorageBar(s: VaultStats) {
-    val total = (s.photoBytes + s.videoBytes + s.freeBytes).coerceAtLeast(1)
+    val total = (s.photoBytes + s.videoBytes + s.fileBytes + s.freeBytes).coerceAtLeast(1)
     val p = s.photoBytes.toFloat() / total
     val v = s.videoBytes.toFloat() / total
+    val f = s.fileBytes.toFloat() / total
     Row(Modifier.fillMaxWidth().height(10.dp).clip(Shapes.pill).background(Niva.colors.line)) {
         if (p > 0) Box(Modifier.weight(p.coerceAtLeast(0.005f)).height(10.dp).background(Niva.colors.brass))
         if (v > 0) Box(Modifier.weight(v.coerceAtLeast(0.005f)).height(10.dp).background(Niva.colors.textSecondary))
-        Box(Modifier.weight((1f - p - v).coerceAtLeast(0.01f)).height(10.dp))
+        if (f > 0) Box(Modifier.weight(f.coerceAtLeast(0.005f)).height(10.dp).background(Niva.colors.success))
+        Box(Modifier.weight((1f - p - v - f).coerceAtLeast(0.01f)).height(10.dp))
     }
 }
 

@@ -53,6 +53,8 @@ import app.niva.vault.LocalContainer
 import app.niva.vault.data.MediaEntity
 import app.niva.vault.session.LocalSession
 import app.niva.vault.ui.LocalImportActions
+import app.niva.vault.ui.openItem
+import app.niva.vault.storage.FileTypes
 import app.niva.vault.ui.LocalViewerQueue
 import app.niva.vault.ui.Routes
 import app.niva.vault.ui.components.AddSourceSheet
@@ -154,17 +156,14 @@ fun AlbumDetailScreen(nav: NavController, albumId: String) {
                     }
                 }
             }
-            itemsIndexed(list, key = { _, m -> m.id }) { index, m ->
+            itemsIndexed(list, key = { _, m -> m.id }) { _, m ->
                 MediaThumbnail(
                     m,
                     Modifier.animateItem().sharedMedia(m.id, enabled = !selecting),
                     selected = m.id in selection,
                     selectionMode = selecting,
                     onClick = {
-                        if (selecting) selection = selection.toggle(m.id) else {
-                            queue.set(list.map { it.id }, index)
-                            nav.navigate(Routes.VIEWER)
-                        }
+                        if (selecting) selection = selection.toggle(m.id) else openItem(nav, queue, list, m)
                     },
                     onLongClick = { selection = selection.toggle(m.id) },
                 )
@@ -223,7 +222,8 @@ fun AlbumDetailScreen(nav: NavController, albumId: String) {
     if (addSheet) AddSourceSheet(
         onDismiss = { addSheet = false },
         onGallery = { imports.fromGallery(albumId) },
-        onFiles = { imports.fromFiles(albumId) },
+        onFiles = { imports.fromDocuments(FileTypes.pickerAny, albumId) },
+        filesSubtitle = "Photos, videos, audio, documents or any file",
         onVault = { nav.navigate(Routes.pick(albumId)) },
     )
     if (albumSheet) {

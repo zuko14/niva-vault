@@ -84,8 +84,25 @@ fun MediaThumbnail(
         ) {
             if (bmp != null) {
                 Image(bmp, null, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }, contentScale = ContentScale.Crop)
+            } else if (item.isFile && !item.hasThumbnail) {
+                FileTypeArt(item, Modifier.fillMaxSize(), showLabel = !(item.isAudio && item.durationMs > 0))
             } else if (!item.hasThumbnail) {
                 Icon(Icons.Outlined.BrokenImage, null, tint = Niva.colors.textTertiary, modifier = Modifier.align(Alignment.Center).size(22.dp))
+            }
+            if (item.isFile && item.hasThumbnail) {
+                // Cover art or a document's first page: keep the type visible.
+                Box(Modifier.align(Alignment.BottomStart).fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
+                Row(Modifier.align(Alignment.BottomStart).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(fileVisual(item).icon, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(3.dp))
+                    val label = if (item.isAudio && item.durationMs > 0) formatDuration(item.durationMs) else app.niva.vault.storage.FileTypes.label(item)
+                    Text(label, style = Niva.type.caption.copy(fontSize = Niva.type.overline.fontSize), color = Color.White, maxLines = 1)
+                }
+            } else if (item.isAudio && item.durationMs > 0) {
+                Text(
+                    formatDuration(item.durationMs), style = Niva.type.caption.copy(fontSize = Niva.type.overline.fontSize),
+                    color = Niva.colors.textSecondary, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
+                )
             }
             if (item.isVideo) {
                 Box(

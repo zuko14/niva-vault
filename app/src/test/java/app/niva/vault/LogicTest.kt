@@ -11,6 +11,11 @@ import app.niva.vault.ui.library.LibrarySort
 import app.niva.vault.ui.library.buildLibrary
 import app.niva.vault.ui.setup.isWeakPin
 import app.niva.vault.storage.ImportEngine
+import app.niva.vault.storage.FileTypes
+import app.niva.vault.ui.files.FileListRow
+import app.niva.vault.ui.files.FileSection
+import app.niva.vault.ui.files.FileSort
+import app.niva.vault.ui.files.buildFiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -96,5 +101,63 @@ class LogicTest {
         assertNull(ImportEngine.parseExifDate("garbage"))
         assertNotNull(ImportEngine.parseVideoDate("20240714T182205.000Z"))
         assertNull(ImportEngine.parseVideoDate("19040101T000000.000Z"))
+    }
+
+    private fun file(id: String, name: String, mime: String, t: Long = now, size: Long = 100, dur: Long = 0, fav: Boolean = false) = MediaEntity(
+        id = id, kind = FileTypes.kindOf(mime, name), mimeType = mime, displayName = name, sizeBytes = size, storedBytes = size,
+        width = 0, height = 0, rotation = 0, durationMs = dur, takenAt = null, importedAt = t, sortTime = t, favorite = fav,
+        wrappedKey = ByteArray(0), contentHash = id, hasThumbnail = false,
+    )
+
+    @Test fun classifiesFileKinds() {
+        assertEquals(MediaKind.PHOTO, FileTypes.kindOf("image/heif", "a.heic"))
+        assertEquals(MediaKind.VIDEO, FileTypes.kindOf("video/mp4", "a.mp4"))
+        assertEquals(MediaKind.AUDIO, FileTypes.kindOf("audio/mpeg", "a.mp3"))
+        assertEquals(MediaKind.AUDIO, FileTypes.kindOf("application/ogg", "a.ogg"))
+        assertEquals(MediaKind.DOCUMENT, FileTypes.kindOf("application/pdf", "a.pdf"))
+        assertEquals(MediaKind.DOCUMENT, FileTypes.kindOf("text/plain", "a.txt"))
+        assertEquals(MediaKind.DOCUMENT, FileTypes.kindOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "a.docx"))
+        assertEquals(MediaKind.FILE, FileTypes.kindOf("application/zip", "a.zip"))
+        // Generic type: the name decides.
+        assertEquals(MediaKind.AUDIO, FileTypes.kindOf("application/octet-stream", "song.FLAC"))
+        assertEquals(MediaKind.DOCUMENT, FileTypes.kindOf("application/octet-stream", "notes.md"))
+        assertEquals(MediaKind.FILE, FileTypes.kindOf("application/octet-stream", "data.bin"))
+        assertEquals("audio/mpeg", FileTypes.resolveMime("application/octet-stream", "x.mp3"))
+        assertEquals("application/pdf", FileTypes.resolveMime("application/pdf; charset=binary", "x"))
+        assertEquals(MediaKind.PHOTO.ordinal, 0)
+        assertEquals(MediaKind.VIDEO.ordinal, 1) // stored by ordinal: existing vaults depend on these
+    }
+
+    @Test fun previewsAndLabels() {
+        assertTrue(FileTypes.isPdf("application/octet-stream", "Lease.PDF"))
+        assertTrue(FileTypes.isText("text/csv", "a.csv"))
+        assertFalse(FileTypes.isText("text/html", "a.html"))
+        assertTrue(FileTypes.isCodeLike("log.json"))
+        assertEquals("Spreadsheet", FileTypes.label("text/csv", "a.csv"))
+        assertEquals("MP3", FileTypes.label("audio/mpeg", "a.mp3"))
+        assertEquals("PDF", FileTypes.label("application/pdf", "lease"))
+        assertEquals("archive.tar", FileTypes.baseName("archive.tar.gz"))
+        assertEquals(".env", FileTypes.baseName(".env"))
+    }
+
+    @Test fun filesAreGroupedFilteredAndSorted() {
+        val all = listOf(
+            item("p", now),
+            file("a1", "Interview.m4a", "audio/mp4", t = now - 3, dur = 60_000),
+            file("a2", "Band.mp3", "audio/mpeg", t = now - 1, dur = 240_000, fav = true),
+            file("d1", "lease.pdf", "application/pdf", t = now - 2, size = 900),
+            file("o1", "backup.zip", "application/zip", t = now - 4),
+        )
+        val ui = buildFiles(all, FileSection.ALL, FileSort.ADDED, "")
+        assertEquals(4, ui.totalCount)
+        assertEquals(listOf("Audio", "Documents", "Other"), ui.rows.filterIsInstance<FileListRow.Header>().map { it.label })
+        assertEquals(listOf("a2", "a1", "d1", "o1"), ui.items.map { it.id }) // grouped, newest first inside each
+        assertEquals(listOf("a2", "a1"), buildFiles(all, FileSection.AUDIO, FileSort.ADDED, "").items.map { it.id })
+        assertTrue(buildFiles(all, FileSection.AUDIO, FileSort.ADDED, "").rows.none { it is FileListRow.Header })
+        assertEquals(listOf("a2"), buildFiles(all, FileSection.FAVORITES, FileSort.ADDED, "").items.map { it.id })
+        assertEquals(listOf("d1"), buildFiles(all, FileSection.ALL, FileSort.ADDED, "pdf").items.map { it.id })
+        assertEquals(listOf("a2", "a1"), buildFiles(all, FileSection.AUDIO, FileSort.LONGEST, "").items.map { it.id })
+        assertEquals(listOf("Band.mp3", "Interview.m4a"), buildFiles(all, FileSection.AUDIO, FileSort.NAME, "").items.map { it.displayName })
+        assertEquals(1, ui.count(FileSection.DOCUMENTS))
     }
 }

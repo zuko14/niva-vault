@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       NIVA_VERSION_CODE: ${{ github.run_number }}
     steps:
@@ -36,7 +36,7 @@ jobs:
 
       - name: Screenshot renders (design review, does not block the APK)
         continue-on-error: true
-        timeout-minutes: 20
+        timeout-minutes: 32
         run: ./gradlew :app:testDebugUnitTest -Pscreenshots=only -Proborazzi.test.record=true --stacktrace
 
       - name: Upload test reports
@@ -111,9 +111,9 @@ jobs:
           grep -E "allowBackup|dataExtractionRules|exported" out/manifest-release.txt || true
           if [ "$SIGNED" = "true" ]; then
             "$APKSIGNER" verify --print-certs "$REL" | tee out/signature.txt
-            cp "$REL" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}.apk"
+            cp "$REL" "out/Niva-Vault-1.1.0-build${GITHUB_RUN_NUMBER}.apk"
           fi
-          cp "$DBG" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}-debug.apk"
+          cp "$DBG" "out/Niva-Vault-1.1.0-build${GITHUB_RUN_NUMBER}-debug.apk"
           ls -l out
 
       - uses: actions/upload-artifact@v4
@@ -127,7 +127,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="test-build${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}-debug.apk" \
+          gh release create "$TAG" "out/Niva-Vault-1.1.0-build${GITHUB_RUN_NUMBER}-debug.apk" \
             --prerelease \
             --title "Niva Vault test build ${GITHUB_RUN_NUMBER} (debug, for trying out)" \
             --notes "Debug-signed test build from ${GITHUB_SHA}. For trying the app only: a later build may need you to uninstall this one first, which erases its vault. Don't keep your only copy of anything in a test build." \
@@ -138,8 +138,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0-build${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "out/Niva-Vault-1.0.0-build${GITHUB_RUN_NUMBER}.apk" \
-            --title "Niva Vault 1.0.0 (build ${GITHUB_RUN_NUMBER})" \
+          TAG="v1.1.0-build${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "out/Niva-Vault-1.1.0-build${GITHUB_RUN_NUMBER}.apk" \
+            --title "Niva Vault 1.1.0 (build ${GITHUB_RUN_NUMBER})" \
             --notes "Signed release APK built from ${GITHUB_SHA}. Open this page on your phone, tap the .apk, then install. Later builds install over this one and keep your vault." \
             --target "${GITHUB_SHA}"

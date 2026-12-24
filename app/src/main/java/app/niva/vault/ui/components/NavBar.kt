@@ -23,12 +23,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Icon
@@ -56,6 +58,7 @@ import app.niva.vault.ui.theme.Space
 
 enum class NavTab(val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     Library("Library", Icons.Outlined.PhotoLibrary, Icons.Filled.PhotoLibrary),
+    Files("Files", Icons.Outlined.Folder, Icons.Filled.Folder),
     Albums("Albums", Icons.Outlined.Collections, Icons.Filled.Collections),
     Privacy("Privacy", Icons.Outlined.Shield, Icons.Filled.Shield),
 }
@@ -86,7 +89,7 @@ fun FloatingNavBar(selected: NavTab, onSelect: (NavTab) -> Unit, modifier: Modif
                     .background(bg)
                     .clickable(source, null, role = Role.Tab) { onSelect(tab) }
                     .semantics { this.selected = isSel; contentDescription = tab.label }
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(if (isSel) tab.selectedIcon else tab.icon, null, tint = fg, modifier = Modifier.size(22.dp))
@@ -138,7 +141,7 @@ fun ImportProgressCard(importer: ImportEngine, modifier: Modifier = Modifier) {
                     } else buildList {
                         if (prog.duplicates > 0) add("${prog.duplicates} already here")
                         if (prog.failed > 0) add("${prog.failed} couldn't be read")
-                        add("originals are still in your gallery")
+                        add("originals are untouched")
                     }.joinToString(" · ")
                     Text(sub, style = Niva.type.caption, color = Niva.colors.textSecondary, maxLines = 2)
                 }

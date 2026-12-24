@@ -110,7 +110,13 @@ fun SelectionTray(
 
 /** Bottom sheet: where to add new items from. */
 @Composable
-fun AddSourceSheet(onDismiss: () -> Unit, onGallery: () -> Unit, onFiles: () -> Unit, onVault: (() -> Unit)? = null) {
+fun AddSourceSheet(
+    onDismiss: () -> Unit,
+    onGallery: () -> Unit,
+    onFiles: () -> Unit,
+    onVault: (() -> Unit)? = null,
+    filesSubtitle: String = "Any folder, SD card or USB drive, no limit",
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     fun close(then: () -> Unit) = scope.launch { state.hide() }.invokeOnCompletion { onDismiss(); then() }
@@ -125,7 +131,7 @@ fun AddSourceSheet(onDismiss: () -> Unit, onGallery: () -> Unit, onFiles: () -> 
             Spacer(Modifier.height(Space.l))
             if (onVault != null) SheetOption(Icons.Outlined.Add, "From your vault", "Pick items already in Niva") { close(onVault) }
             SheetOption(Icons.Outlined.PhotoLibrary, "From photos", "The system photo picker, up to 100 at a time") { close(onGallery) }
-            SheetOption(Icons.Outlined.Folder, "From files", "Any folder, SD card or USB drive, no limit") { close(onFiles) }
+            SheetOption(Icons.Outlined.Folder, "From files", filesSubtitle) { close(onFiles) }
         }
     }
 }

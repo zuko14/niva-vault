@@ -50,5 +50,11 @@
                 android:name="androidx.lifecycle.ProcessLifecycleInitializer"
                 android:value="androidx.startup" />
         </provider>
+        <!-- Hands one decrypted file to an app the user picks. Not exported; access only via one-time URI grants. -->
+        <provider
+            android:name=".storage.VaultFileProvider"
+            android:authorities="${applicationId}.vaultfiles"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

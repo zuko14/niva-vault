@@ -44,6 +44,10 @@ import app.niva.vault.ui.components.FloatingNavBar
 import app.niva.vault.ui.components.ImportProgressCard
 import app.niva.vault.ui.components.NavTab
 import app.niva.vault.ui.library.LibraryScreen
+import app.niva.vault.ui.files.AudioPlayerScreen
+import app.niva.vault.ui.files.DocumentScreen
+import app.niva.vault.ui.files.FilesScreen
+import app.niva.vault.storage.FileTypes
 import app.niva.vault.ui.privacy.BackupScreen
 import app.niva.vault.ui.privacy.ChangeSecretScreen
 import app.niva.vault.ui.privacy.NewRecoveryKeyScreen
@@ -56,6 +60,9 @@ import app.niva.vault.ui.viewer.ViewerScreen
 
 object Routes {
     const val LIBRARY = "library"
+    const val FILES = "files"
+    const val AUDIO = "audio"
+    const val DOCUMENT = "document/{id}"
     const val ALBUMS = "albums"
     const val PRIVACY = "privacy"
     const val VIEWER = "viewer"
@@ -66,9 +73,10 @@ object Routes {
     const val CHANGE_SECRET = "change-secret"
     const val NEW_RECOVERY = "new-recovery"
     const val SECURITY_MODEL = "security-model"
+    fun document(id: String) = "document/$id"
     fun album(id: String) = "album/$id"
     fun pick(albumId: String) = "pick/$albumId"
-    val tabs = setOf(LIBRARY, ALBUMS, PRIVACY)
+    val tabs = setOf(LIBRARY, FILES, ALBUMS, PRIVACY)
 }
 
 @Composable
@@ -97,7 +105,11 @@ fun VaultApp(session: VaultSession) {
             }
             override fun fromFiles(albumId: String?) {
                 pendingAlbum = albumId
-                filesLauncher(arrayOf("image/*", "video/*"))
+                filesLauncher(FileTypes.pickerVisual)
+            }
+            override fun fromDocuments(mimeTypes: Array<String>, albumId: String?) {
+                pendingAlbum = albumId
+                filesLauncher(mimeTypes)
             }
         }
     }
@@ -127,9 +139,9 @@ fun VaultApp(session: VaultSession) {
                 Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     ImportProgressCard(session.importer)
                     FloatingNavBar(
-                        selected = when (route) { Routes.ALBUMS -> NavTab.Albums; Routes.PRIVACY -> NavTab.Privacy; else -> NavTab.Library },
+                        selected = when (route) { Routes.FILES -> NavTab.Files; Routes.ALBUMS -> NavTab.Albums; Routes.PRIVACY -> NavTab.Privacy; else -> NavTab.Library },
                         onSelect = { tab ->
-                            val target = when (tab) { NavTab.Library -> Routes.LIBRARY; NavTab.Albums -> Routes.ALBUMS; NavTab.Privacy -> Routes.PRIVACY }
+                            val target = when (tab) { NavTab.Library -> Routes.LIBRARY; NavTab.Files -> Routes.FILES; NavTab.Albums -> Routes.ALBUMS; NavTab.Privacy -> Routes.PRIVACY }
                             nav.navigate(target) {
                                 popUpTo(Routes.LIBRARY) { saveState = true }
                                 launchSingleTop = true
@@ -154,6 +166,7 @@ private fun VaultNavHost(nav: NavHostController) {
         popExitTransition = { fadeOut(Motion.exit()) + slideOutHorizontally(Motion.exit()) { it / 12 } },
     ) {
         tab(Routes.LIBRARY) { LibraryScreen(nav) }
+        tab(Routes.FILES) { FilesScreen(nav) }
         tab(Routes.ALBUMS) { AlbumsScreen(nav) }
         tab(Routes.PRIVACY) { PrivacyScreen(nav) }
         composable(
@@ -164,6 +177,10 @@ private fun VaultNavHost(nav: NavHostController) {
         ) {
             CompositionLocalProvider(LocalAnimatedScope provides this) { ViewerScreen(nav) }
         }
+        composable(Routes.AUDIO, enterTransition = { slideInVertically(Motion.enter()) { it / 6 } + fadeIn() }, popExitTransition = { slideOutVertically(Motion.exit()) { it / 6 } + fadeOut() }) {
+            AudioPlayerScreen(nav)
+        }
+        composable(Routes.DOCUMENT) { e -> DocumentScreen(nav, e.arguments?.getString("id").orEmpty()) }
         composable(Routes.ALBUM) { e ->
             CompositionLocalProvider(LocalAnimatedScope provides this) { AlbumDetailScreen(nav, e.arguments?.getString("id").orEmpty()) }
         }

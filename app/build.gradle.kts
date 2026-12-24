@@ -28,7 +28,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = versionCodeFromCi ?: 1
-        versionName = "1.0.0"
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
@@ -148,7 +148,7 @@ tasks.withType<Test>().configureEach {
         "only" -> filter { includeTestsMatching("app.niva.vault.screens.*") }
         "skip" -> filter { excludeTestsMatching("app.niva.vault.screens.*") }
     }
-    timeout.set(Duration.ofMinutes(15))
+    timeout.set(Duration.ofMinutes(28))
     // Each screenshot class gets a fresh JVM so one render can't affect the next.
     if (project.findProperty("screenshots") == "only") forkEvery = 1
     testLogging {
