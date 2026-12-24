@@ -174,7 +174,7 @@ fun FilesScreen(nav: NavController) {
             items(ui.rows, key = { it.key }, contentType = { if (it is FileListRow.Header) "h" else "f" }) { row ->
                 when (row) {
                     is FileListRow.Header -> Row(
-                        Modifier.fillMaxWidth().animateItem().padding(start = Space.page, end = Space.page, top = Space.l, bottom = Space.xs),
+                        Modifier.fillMaxWidth().padding(start = Space.page, end = Space.page, top = Space.l, bottom = Space.xs),
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         Text(row.label, style = Niva.type.headline, color = Niva.colors.text, modifier = Modifier.weight(1f))
@@ -188,7 +188,7 @@ fun FilesScreen(nav: NavController) {
                             selectionMode = selecting,
                             onClick = { if (selecting) vm.toggle(m.id) else openItem(nav, queue, ui.items, m) },
                             onLongClick = { vm.toggle(m.id) },
-                            modifier = Modifier.animateItem().padding(horizontal = Space.xs),
+                            modifier = Modifier.padding(horizontal = Space.xs),
                         )
                     }
                 }
