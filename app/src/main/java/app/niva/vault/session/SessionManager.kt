@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
+import app.niva.vault.storage.VaultFileProvider
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -81,7 +82,7 @@ class SessionManager(
 
     private fun lockInternal(s: VaultSession) {
         externalDepth = 0
-        app.niva.vault.storage.VaultFileProvider.revokeAll()
+        VaultFileProvider.revokeAll()
         _state.value = if (keys.isSetUp()) VaultState.Locked else VaultState.NeedsSetup
         s.close()
     }

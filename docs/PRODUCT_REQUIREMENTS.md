@@ -4,7 +4,7 @@
 **User:** one person, on their own Android phone (Android 8.0+).
 **Promise:** private, encrypted, offline, and pleasant enough to use every day.
 
-## Core (v1.0, in this build)
+## Core (v1.0)
 | Area | Requirement | Status |
 |---|---|---|
 | Setup | Welcome, choose 6-digit PIN or passphrase, weak-PIN check, confirm, recovery key with typed confirmation, optional fingerprint | Built |
@@ -21,10 +21,23 @@
 | Privacy dashboard | Encryption status, runtime no-network check, screenshot protection, auto-lock, last backup warning, storage breakdown and largest items | Built |
 | Settings | Change PIN/passphrase, biometric toggle, new recovery key, theme (system/dark/light), grid size, erase vault | Built |
 
+## Files (v1.1)
+| Area | Requirement | Status |
+|---|---|---|
+| Kinds | Audio, documents (PDF, Word, Excel, slides, text, e-books) and any other file, classified by MIME type with the name as fallback | Built |
+| Import | "Add files" sheet: Audio, Documents, Any file (system file picker); albums can take any file; same streaming encryption and duplicate detection | Built |
+| Files tab | Separate from the photo Library: All (grouped Audio / Documents / Other), Audio, Documents, Other, Favourites; search by name or type; sort by added, name, size, length; multi-select favourite, album, export, delete | Built |
+| Audio | In-app player decrypting in memory: play/pause, seek, ±10 s, previous/next, queue, speed 0.75–2×, resume position, cover art from the file | Built |
+| PDF | In-app reader from an in-memory copy (Android 11+): pages rendered on demand, page counter, tap to zoom | Built |
+| Text | First 1 MB of txt, md, csv, json, xml, log and similar; not selectable, so nothing reaches the clipboard | Built |
+| Other files | Details card; "Open with another app" (warns first) or "Export a copy" | Built |
+| Everywhere | Thumbnails (cover art, PDF first page, or a type tile), albums, favourites, Recently deleted, storage stats, encrypted backup and restore | Built |
+
 ## Roadmap (evaluated, not built)
 | Idea | Verdict |
 |---|---|
-| Encrypted documents (PDF, IDs) with an in-app viewer | Next. Same stream format (`KIND_DOCUMENT` reserved); needs an offline PDF renderer (PdfRenderer can read from a pipe) |
+| Background audio with the screen off | Needs the vault open while the screen is off and a media service holding a key. Conflicts with lock-on-screen-off; would need an explicit opt-in. Later, carefully |
+| Office document preview (docx, xlsx) inside Niva | Needs a bundled offline renderer; large and hard to keep safe. Use "Open with another app" for now |
 | Multiple isolated spaces (separate PINs, separate master keys) | Feasible: one envelope + database per space. Later |
 | Duplicate *near-match* detection (perceptual hash of thumbnails) | Feasible offline, later |
 | Scheduled encrypted backup to a chosen folder | Needs background work while locked; would require a separate backup key. Later, carefully |

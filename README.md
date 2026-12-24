@@ -1,11 +1,12 @@
 # Niva Vault
 
-A private, offline vault for photos and videos on Android.
+A private, offline vault for photos, videos, audio, documents and any other file on Android.
 
 - **Encrypted on the phone:** chunked AES-256-GCM, a separate key for every file, encrypted thumbnails, SQLCipher metadata.
 - **Your keys only:** PIN or passphrase bound to the Android Keystore, optional strong-biometric unlock, a recovery key you write down.
 - **Offline by design:** no internet permission, no accounts, no analytics. Verified in CI and on the Privacy screen.
 - **Made for daily use:** fast date-grouped grid, zoomable viewer, encrypted video streaming with seeking, albums, Recently deleted, encrypted backups.
+- **More than photos:** a Files tab for audio, documents and anything else, with an in-memory audio player, PDF reader and text reader.
 
 | Doc | |
 |---|---|

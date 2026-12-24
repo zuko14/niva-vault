@@ -1,6 +1,5 @@
 package app.niva.vault.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -137,7 +136,7 @@ fun FileRow(
         }
         Spacer(Modifier.width(Space.xs))
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            AnimatedVisibility(selectionMode, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
+            androidx.compose.animation.AnimatedVisibility(visible = selectionMode, enter = fadeIn() + scaleIn(initialScale = 0.6f), exit = fadeOut() + scaleOut(targetScale = 0.6f)) {
                 Box(
                     Modifier
                         .size(22.dp)

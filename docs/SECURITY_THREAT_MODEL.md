@@ -55,6 +55,9 @@ No algorithm was invented. Primitives come from the platform JCA provider (Consc
 | T11 | Biometric spoofing / biometric change by an attacker | Only class-3 (strong) biometrics; key invalidated by new enrolment; PIN still works | Android biometric security is device-dependent |
 | T12 | Loss of PIN | Recovery key | If both are lost: permanent loss, by design |
 | T13 | Keystore key loss (rare OEM bugs, some OS updates) | Detected (`NeedsRecovery`), recovery key unlocks and re-binds a new device key | Needs the recovery key |
+| T15 | Plaintext leaking while previewing files (PDF, text, audio) | Audio decrypted per chunk in memory; PDFs decrypted into an anonymous memory file (`memfd`, no path, never on flash) and closed on leave; text preview limited to 1 MB in memory and not selectable (no clipboard) | Heap and memory-file pages until freed; Android 8 to 10 cannot preview PDFs in Niva |
+| T16 | "Open with another app" handing a file to the wrong or a careless app | Explicit warning before every hand-off; system chooser; provider not exported; one random token per item, read-only, 10-minute expiry, all revoked on lock | Once handed over, the other app has a plaintext copy and may store, back up or upload it. This is the user's decision, stated in the dialog |
+| T17 | A file type that exploits a viewer | Niva only parses media through Media3 and the system PdfRenderer, and shows text as text. Other types are never parsed by Niva | A bug in the system PDF renderer or a media codec is an OS issue |
 | T14 | Backup file intercepted (cloud, USB) | Backup contains only ciphertext; index sealed with a random key wrapped under the master key; opening needs this vault or the recovery key | File size reveals approximate volume |
 
 ## Out of scope (no app can solve)
